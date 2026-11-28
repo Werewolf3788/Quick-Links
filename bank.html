@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<style>
+  :root { --fg:#1d1d1f; --muted:#6b6b70; --bg:#f6f5f2; --panel:#ffffff; --line:#e3e1dc; --ok:#1e7d3a; --bad:#c62828; --warn:#b26a00; }
+  @media (prefers-color-scheme: dark) { :root { --fg:#f2f2f2; --muted:#a3a3a8; --bg:#161616; --panel:#202020; --line:#333; --ok:#5cc777; --bad:#ff6b6b; --warn:#f3a531; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  .wrap { width:min(1400px, 92vw); margin:0 auto; padding:24px 0 48px; }
+  h1 { font:400 30px/1.2 Georgia, serif; margin:0 0 6px; }
+  h2 { font-size:18px; font-weight:600; margin:28px 0 10px; }
+  .lede { color:var(--muted); margin:0 0 16px; }
+  .lede b { color:var(--fg); }
+  .stamp { color:var(--muted); font-size:12px; }
+  .tabs { display:flex; flex-wrap:wrap; gap:4px; border-bottom:1px solid var(--line); margin:12px 0 16px; }
+  .tab { background:none; border:0; border-bottom:2px solid transparent; padding:8px 14px; color:var(--muted); font:inherit; cursor:pointer; }
+  .tab.on { color:var(--fg); border-bottom-color:var(--fg); font-weight:600; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:12px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:16px; min-width:0; }
+  .card .label { font-size:12px; opacity:.8; }
+  .card .value { font:400 26px/1.2 Georgia, serif; margin-top:4px; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .card .note { font-size:12px; opacity:.8; margin-top:4px; }
+  .c-checking { background:#1e7d3a; border-color:#1e7d3a; color:#fff; }
+  .c-savings { background:#bfe8c6; border-color:#bfe8c6; color:#0f3a1c; }
+  .c-business { background:#e4572e; border-color:#e4572e; color:#fff; }
+  .c-bills { background:#c62828; border-color:#c62828; color:#fff; }
+  .c-unpaid { background:#f3a531; border-color:#f3a531; color:#3a2400; }
+  .c-spending { background:#7a1616; border-color:#7a1616; color:#fff; }
+  .pos { color:var(--ok); } .neg { color:var(--bad); }
+  [class*="c-"] .neg { color:inherit; text-decoration:underline; }
+  .tablewrap { overflow-x:auto; border:1px solid var(--line); border-radius:10px; background:var(--panel); }
+  table { width:100%; border-collapse:collapse; }
+  th { text-align:left; font-size:12px; font-weight:600; color:var(--muted); padding:8px 12px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  td { padding:8px 12px; border-bottom:1px solid var(--line); vertical-align:top; }
+  tr:last-child td { border-bottom:0; }
+  .num { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .mono { word-break:break-all; font-variant-numeric:tabular-nums; }
+  .pill { display:inline-block; padding:0 8px; border-radius:999px; font-size:12px; border:1px solid var(--line); white-space:nowrap; }
+  .pill.ok { color:var(--ok); border-color:var(--ok); } .pill.warn { color:var(--warn); border-color:var(--warn); }
+  .bars .row { display:grid; grid-template-columns:minmax(90px, 30%) 1fr auto; gap:10px; align-items:center; margin:6px 0; font-size:13px; }
+  .bars .bar { height:20px; background:#7a1616; border-radius:4px; }
+  .bars .name { text-align:right; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .msg { color:var(--muted); padding:12px; }
+  .small { color:var(--muted); font-size:12px; margin-top:8px; }
+  button.refresh { font:inherit; font-size:13px; padding:4px 10px; border:1px solid var(--line); background:var(--panel); color:var(--fg); border-radius:6px; cursor:pointer; margin-left:8px; }
+  section[hidden] { display:none; }
+  @media print { .tabs, button.refresh { display:none; } section[hidden] { display:block !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Kevin's Money Tracker</h1>
+  <p class="lede">Checking has <b id="lede-checking">…</b> after pending charges, and <b id="lede-unpaid">…</b> in bills is still unpaid over the next month.</p>
+  <div class="stamp">Loaded <span id="stamp">…</span><button class="refresh" id="refresh">Refresh</button></div>
+
+  <div class="tabs" id="tabs">
+    <button class="tab on" data-tab="overview">Overview</button>
+    <button class="tab" data-tab="bills">Bills</button>
+    <button class="tab" data-tab="paychecks">Paychecks</button>
+    <button class="tab" data-tab="transactions">Transactions</button>
+    <button class="tab" data-tab="income">Income</button>
+    <button class="tab" data-tab="receipts">Receipts</button>
+  </div>
+
+  <section id="overview">
+    <h2>Balances right now</h2>
+    <div class="grid">
+      <div class="card c-checking"><div class="label">Bank (checking)</div><div class="value" data-acct="Bank (checking)">…</div><div class="note">Matches the bank's available balance</div></div>
+      <div class="card c-savings"><div class="label">Savings</div><div class="value" data-acct="Savings">…</div><div class="note">Covers checking if it goes below $0 ($5 fee each time)</div></div>
+      <div class="card"><div class="label">Cash</div><div class="value" data-acct="Cash">…</div><div class="note">For food</div></div>
+      <div class="card c-business"><div class="label">Business (KF Commercial Services)</div><div class="value" data-acct="Business (KF Commercial Services)">…</div></div>
+      <div class="card"><div class="label">PayPal</div><div class="value" data-acct="PayPal">…</div></div>
+      <div class="card"><div class="label">Cash App</div><div class="value" data-acct="Cash App">…</div></div>
+      <div class="card"><div class="label">Chime</div><div class="value" data-acct="Chime">…</div></div>
+      <div class="card"><div class="label">Total of all accounts</div><div class="value" data-acct="Total">…</div></div>
+    </div>
+
+    <h2>Card accounts</h2>
+    <div class="grid">
+      <div class="card"><div class="label">Chime Credit (...5797)</div><div class="value" data-acct="Chime Credit (...5797)">…</div></div>
+      <div class="card"><div class="label">OnePay Cash (...0946)</div><div class="value" data-acct="OnePay Cash (...0946)">…</div><div class="note">Balance, not money owed</div></div>
+    </div>
+
+    <h2>This month</h2>
+    <div class="grid">
+      <div class="card"><div class="label">Money in (pay + other)</div><div class="value" data-acct="Money in this month (pay + other)">…</div></div>
+      <div class="card c-spending"><div class="label">Spending</div><div class="value" data-acct="Spending this month">…</div><div class="note">Cash withdrawals and card payments don't count</div></div>
+      <div class="card c-bills"><div class="label">Monthly bills (usual total)</div><div class="value" data-acct="Monthly bills (usual total)">…</div></div>
+      <div class="card c-unpaid"><div class="label">Bills still unpaid (next month)</div><div class="value" data-acct="Bills still unpaid (next month)">…</div></div>
+    </div>
+
+    <h2>Spending by category this month</h2>
+    <div class="bars" id="bars"><div class="msg">…</div></div>
+  </section>
+
+  <section id="bills" hidden>
+    <h2>Bills and subscriptions</h2>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Bill</th><th class="num">Amount</th><th>Due</th><th>Paid from</th><th>Status</th><th class="num">Left to pay</th><th class="num">Set aside per check</th></tr></thead>
+      <tbody id="bills-body"></tbody>
+    </table></div>
+    <p class="small">Bills marked Split are halved across your next 2 paychecks. Apple bills are paid in full from one check.</p>
+  </section>
+
+  <section id="paychecks" hidden>
+    <h2>Enson Market paychecks</h2>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Pay date</th><th class="num">Hours</th><th class="num">Gross</th><th class="num">Taxes</th><th class="num">Net</th><th class="num">To business</th><th class="num">To savings</th><th class="num">Cash</th><th class="num">Left in bank</th></tr></thead>
+      <tbody id="pay-body"></tbody>
+    </table></div>
+  </section>
+
+  <section id="transactions" hidden>
+    <h2>Transactions, newest first</h2>
+    <p class="small">Money coming in (paychecks and other income) is green with a +. Money going out is red with a −.</p>
+    <div class="grid">
+      <div class="card"><div class="label">Money in (all time)</div><div class="value pos" id="tx-in">…</div></div>
+      <div class="card"><div class="label">Money out (all time)</div><div class="value neg" id="tx-out">…</div></div>
+      <div class="card"><div class="label">Net (in minus out)</div><div class="value" id="tx-net">…</div></div>
+    </div>
+    <h2>Every transaction</h2>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Account</th><th class="num">Amount</th></tr></thead>
+      <tbody id="tx-body"></tbody>
+    </table></div>
+  </section>
+
+  <section id="income" hidden>
+    <h2>Other money in</h2>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Date</th><th>From</th><th>Description</th><th>Received in</th><th class="num">Amount</th></tr></thead>
+      <tbody id="inc-body"></tbody>
+    </table></div>
+  </section>
+
+  <section id="receipts" hidden>
+    <h2>Receipts for calling the bank</h2>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Date</th><th>Store</th><th class="num">Amount</th><th>Card</th><th>Transaction #</th><th>Order #</th><th>On statement as</th></tr></thead>
+      <tbody id="rec-body"></tbody>
+    </table></div>
+  </section>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const isMoney = (v) => typeof v === 'string' && v.includes('$') && /^\(?[-−]?\$?[-−]?[\d,]+(\.\d+)?\)?$/.test(v.trim());
+const toNum = (v) => isMoney(v) ? Number(v.replace(/[^\d.]/g, '')) * (/[-−(]/.test(v) ? -1 : 1) : v;
+const money = (n) => (n < 0 ? '−' : '') + '$' + Math.abs(n).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const signed = (n) => (n > 0 ? '+' : '') + money(n);
+const show = (v) => typeof v === 'number' ? money(v) : (v == null ? '' : String(v));
+const date = (s) => { const d = new Date(s); return isNaN(d) ? 0 : d.getTime(); };
+
+function toRows(values) {
+  const head = values[0] || [];
+  return values.slice(1).map((r) => {
+    const o = {};
+    head.forEach((h, j) => { const v = r[j]; o[h] = v === '' || v == null ? null : toNum(v); });
+    return o;
+  }).filter((o) => head.some((h) => o[h] != null));
+}
+
+function fill(tbody, rows, cols, emptyText) {
+  tbody.replaceChildren();
+  if (!rows.length) {
+    const td = tbody.insertRow().insertCell(); td.colSpan = cols.length; td.className = 'msg';
+    td.textContent = emptyText || 'Nothing here yet.';
+    return;
+  }
+  for (const row of rows) {
+    const tr = tbody.insertRow();
+    for (const c of cols) {
+      const td = tr.insertCell();
+      const v = row[c.f];
+      if (c.pill) {
+        const s = document.createElement('span');
+        s.className = 'pill' + (v === 'Paid' ? ' ok' : v === 'Due soon' ? ' warn' : '');
+        s.textContent = v == null ? '' : String(v);
+        td.appendChild(s);
+      } else if (c.signed) {
+        td.textContent = signed(v); td.className = 'num ' + (v > 0 ? 'pos' : v < 0 ? 'neg' : '');
+      } else {
+        td.textContent = show(v);
+        if (c.num) td.className = 'num';
+        if (c.mono) td.className = 'mono';
+      }
+    }
+  }
+}
+
+function render(d) {
+  $('stamp').textContent = d.loadedAt;
+
+  const bank = {};
+  for (const r of d.bank) if (r[0] && r[1] !== '') bank[r[0]] = toNum(r[1]);
+  document.querySelectorAll('[data-acct]').forEach((el) => {
+    const v = bank[el.dataset.acct];
+    el.textContent = v == null ? '—' : show(v);
+    el.classList.toggle('neg', typeof v === 'number' && v < 0);
+  });
+  $('lede-checking').textContent = show(bank['Bank (checking)']);
+  $('lede-unpaid').textContent = show(bank['Bills still unpaid (next month)']);
+
+  const bills = toRows(d.bills).filter((r) => r.Bill);
+  const pay = toRows(d.paychecks).filter((r) => r['Pay date']);
+  const exp = toRows(d.expenses).filter((r) => r.Date || r.Description);
+  const inc = toRows(d.income).filter((r) => r.Date || r.From);
+  const rec = toRows(d.receipts).filter((r) => r.Date || r.Store);
+
+  fill($('bills-body'), bills, [{f:'Bill'}, {f:'Next bill amount', num:true}, {f:'Next due date'}, {f:'Paid from'}, {f:'Status', pill:true}, {f:'Left to pay', num:true}, {f:'Per paycheck', num:true}]);
+  fill($('pay-body'), pay, [{f:'Pay date'}, {f:'Hours', num:true}, {f:'Gross pay', num:true}, {f:'Total taxes', num:true}, {f:'Net pay', num:true}, {f:'To business', num:true}, {f:'Move to savings', num:true}, {f:'Cash taken', num:true}, {f:'Left in bank', num:true}]);
+  fill($('inc-body'), inc.slice().sort((a, b) => date(b.Date) - date(a.Date)), [{f:'Date'}, {f:'From'}, {f:'Description'}, {f:'Received in'}, {f:'Amount', num:true}], 'Nothing here yet. Add a row on the Income tab.');
+  fill($('rec-body'), rec.slice().sort((a, b) => date(b.Date) - date(a.Date)), [{f:'Date'}, {f:'Store'}, {f:'Amount', num:true}, {f:'Card ending'}, {f:'Transaction #', mono:true}, {f:'Order #', mono:true}, {f:'Shows on statement as'}]);
+
+  // Transactions: expenses negative, income and paycheck net pay positive
+  const tx = [];
+  for (const e of exp) tx.push({Date: e.Date, Description: e.Description, Category: e.Category, Account: e['Paid from'], Amount: -(Number(e.Amount) || 0)});
+  for (const i of inc) tx.push({Date: i.Date, Description: [i.From, i.Description].filter(Boolean).join(': '), Category: 'Income', Account: i['Received in'], Amount: Number(i.Amount) || 0});
+  for (const p of pay) tx.push({Date: p['Pay date'], Description: 'Enson Market paycheck (net pay)', Category: 'Paycheck', Account: 'Bank', Amount: Number(p['Net pay']) || 0});
+  tx.sort((a, b) => date(b.Date) - date(a.Date));
+  let tin = 0, tout = 0;
+  for (const t of tx) { if (t.Amount > 0) tin += t.Amount; else tout += t.Amount; }
+  $('tx-in').textContent = signed(Math.round(tin * 100) / 100);
+  $('tx-out').textContent = signed(Math.round(tout * 100) / 100);
+  const net = Math.round((tin + tout) * 100) / 100;
+  $('tx-net').textContent = signed(net);
+  $('tx-net').className = 'value ' + (net > 0 ? 'pos' : net < 0 ? 'neg' : '');
+  fill($('tx-body'), tx, [{f:'Date'}, {f:'Description'}, {f:'Category'}, {f:'Account'}, {f:'Amount', signed:true}], 'Nothing here yet.');
+
+  // Spending by category this month
+  const now = new Date(), cats = new Map();
+  for (const e of exp) {
+    const dt = new Date(e.Date);
+    if (isNaN(dt) || dt.getMonth() !== now.getMonth() || dt.getFullYear() !== now.getFullYear()) continue;
+    const c = e.Category || 'Other';
+    if (c === 'Card payment' || c === 'Cash withdrawal') continue;
+    cats.set(c, (cats.get(c) || 0) + (Number(e.Amount) || 0));
+  }
+  const list = [...cats].sort((a, b) => b[1] - a[1]);
+  const max = Math.max(1, ...list.map((x) => x[1]));
+  const bars = $('bars'); bars.replaceChildren();
+  if (!list.length) { const p = document.createElement('div'); p.className = 'msg'; p.textContent = 'No spending logged this month yet.'; bars.appendChild(p); }
+  for (const [name, total] of list) {
+    const row = document.createElement('div'); row.className = 'row';
+    const n = document.createElement('div'); n.className = 'name'; n.textContent = name;
+    const b = document.createElement('div'); const fillBar = document.createElement('div'); fillBar.className = 'bar'; fillBar.style.width = (total / max * 100) + '%'; b.appendChild(fillBar);
+    const v = document.createElement('div'); v.className = 'num'; v.textContent = money(total);
+    row.append(n, b, v); bars.appendChild(row);
+  }
+}
+
+function load() {
+  $('stamp').textContent = 'loading…';
+  google.script.run
+    .withSuccessHandler(render)
+    .withFailureHandler((err) => { $('stamp').textContent = "couldn't load: " + err.message; })
+    .getMoneyData();
+}
+
+document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => {
+  document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('on', x === t));
+  document.querySelectorAll('section').forEach((s) => { s.hidden = s.id !== t.dataset.tab; });
+}));
+$('refresh').addEventListener('click', load);
+load();
+</script>
+</body>
+</html>
