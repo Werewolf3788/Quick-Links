@@ -34,6 +34,14 @@
         }
     </script>
 
+    <script>
+        /* AUTO DARK MODE: dark from 19:00 to 07:00 in the viewer's local time.
+           Runs in <head> so the page never flashes light at night. */
+        function isNightTime(d) { const h = d.getHours(); return h >= 19 || h < 7; }
+        function applyAutoTheme() { document.documentElement.classList.toggle('dark', isNightTime(new Date())); }
+        applyAutoTheme();
+    </script>
+
     <style>
         /* ========================================================================
         CSS STYLES - UNIVERSAL STANDARDS
@@ -171,6 +179,8 @@
             /* Glossy inner light shadow on the top edge of the group container */
             box-shadow: inset 0 2px 5px rgba(255,255,255,0.7), 0 4px 12px rgba(0,0,0,0.05);
             margin-bottom: 20px;
+            background-color: var(--group-bg);
+            --current-accent: var(--accent-light);
             
             /* Smart Flex Defaults */
             flex-grow: 1;
@@ -308,6 +318,11 @@
             box-shadow: 0 4px 10px rgba(0,0,0,0.2);
         }
 
+        /* OPEN LINK + NEW TAB BUTTON ROW */
+        .card-actions { display: flex; gap: 8px; margin-top: auto; position: relative; z-index: 2; }
+        .card-actions .card-link { flex: 1; margin-top: 0; }
+        .card-link.new-tab { flex: 0 0 auto; padding: 10px 12px; letter-spacing: 0; }
+
         /* UNIVERSAL LIGHTBOX OVERLAY */
         #lightbox-overlay {
             display: none;
@@ -409,6 +424,32 @@
             max-width: 100%;
             height: auto;
         }
+
+        /* DARK THEME (html.dark is set by applyAutoTheme from 19:00 to 07:00) */
+        html.dark { color-scheme: dark; }
+        html.dark body { background-color: #0f1115; color: #e5e7eb; }
+        html.dark .group-section {
+            background-color: var(--group-bg-dark);
+            --current-accent: var(--accent-dark);
+            box-shadow: inset 0 1px 2px rgba(255,255,255,0.06), 0 4px 12px rgba(0,0,0,0.4);
+        }
+        html.dark h2.group-title, html.dark .card-name { color: #f3f4f6; }
+        html.dark .card {
+            background: linear-gradient(145deg, #1f2430 0%, #181c24 100%);
+            box-shadow: inset 0 1px 2px rgba(255,255,255,0.06), 0 2px 8px rgba(0,0,0,0.4);
+        }
+        html.dark .card:hover { box-shadow: inset 0 1px 2px rgba(255,255,255,0.06), 0 12px 24px rgba(0,0,0,0.6); }
+        html.dark .card::before { background: linear-gradient(to right, rgba(255,255,255,0) 0%, rgba(255,255,255,0.08) 50%, rgba(255,255,255,0) 100%); }
+        html.dark .card-description { color: #c4c8d0; }
+        html.dark .card-meta, html.dark .recent-section .group-title::after { color: #9aa0aa; }
+        html.dark .card-changed { color: #d1d5db; background: rgba(255,255,255,0.06); }
+        html.dark .card-gh { color: #aab0ba; }
+        html.dark .card-link { background: linear-gradient(180deg, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0) 100%); }
+        html.dark .card-link:hover { background: var(--current-accent); color: #0f1115; }
+        html.dark #lightbox-content { background: #1f2430; }
+        html.dark #lightbox-text-area { color: #e5e7eb; }
+        html.dark #lightbox-text-title { color: #fff; border-bottom-color: #333; }
+        html.dark .kf-f { color: #dddddd; }
     </style>
 </head>
 <body>
@@ -478,9 +519,11 @@
         }
 
         // Accessible Alternating Color Palette for Section Grouping
+        // [light bg, light accent, dark bg, dark accent]
         const COLOR_PALETTE = [
-            ['#ebf5ff', '#0056b3'], ['#f0fff4', '#276749'], ['#fff5f5', '#c53030'],
-            ['#faf5ff', '#6b46c1'], ['#fffaf0', '#9c4221'], ['#e6fffa', '#2c7a7b']
+            ['#ebf5ff', '#0056b3', '#14233a', '#63b3ed'], ['#f0fff4', '#276749', '#15291e', '#68d391'],
+            ['#fff5f5', '#c53030', '#2e1717', '#fc8181'], ['#faf5ff', '#6b46c1', '#231a36', '#b794f4'],
+            ['#fffaf0', '#9c4221', '#2e2115', '#f6ad55'], ['#e6fffa', '#2c7a7b', '#122b2b', '#4fd1c5']
         ];
 
         function getWeatherDesc(code) {
@@ -678,8 +721,10 @@
                 const dynamicBasis = itemCount * SLOT_WIDTH;
                 
                 section.className = group === RECENT ? 'group-section recent-section' : 'group-section';
-                section.style.backgroundColor = colorPair[0];
-                section.style.setProperty('--current-accent', colorPair[1]);
+                section.style.setProperty('--group-bg', colorPair[0]);
+                section.style.setProperty('--accent-light', colorPair[1]);
+                section.style.setProperty('--group-bg-dark', colorPair[2]);
+                section.style.setProperty('--accent-dark', colorPair[3]);
                 
                 // On large screens, set the flex-basis to allow stacking. 
                 if (window.innerWidth > 768) {
@@ -736,10 +781,15 @@
                         ${metaHtml}
                         <div class="card-description">${displayDesc} ${readMoreHtml}</div>
                         ${changedHtml}
-                        <a class="card-link" 
-                           onclick="handleSmartTabRouting('${uniqueTargetKey}', '${escUrl}', '${escName}', '${escGroup}')">
-                           Open Link
-                        </a>
+                        <div class="card-actions">
+                            <a class="card-link" 
+                               onclick="handleSmartTabRouting('${uniqueTargetKey}', '${escUrl}', '${escName}', '${escGroup}')">
+                               Open Link
+                            </a>
+                            <a class="card-link new-tab" href="${escHtml(finalUrl)}" target="_blank" rel="noopener"
+                               title="Open in new tab" aria-label="Open ${escHtml(item.name)} in new tab"
+                               onclick="trackLinkClick('${escName}', '${escGroup}', '${escUrl}')">&#x2197; New tab</a>
+                        </div>
                         ${ghHtml}
                     `;
                     grid.appendChild(card);
@@ -788,8 +838,8 @@
                 console.log("Background Data Update Completed.");
             }, 300000);
 
-            // Update time/clocks every minute (60,000ms)
-            setInterval(updateWeatherAndTime, 60000);
+            // Update time/clocks and the auto dark mode every minute (60,000ms)
+            setInterval(() => { updateWeatherAndTime(); applyAutoTheme(); }, 60000);
             
             // Handle resize for dynamic layout adjustment
             window.addEventListener('resize', () => {
